@@ -5,9 +5,7 @@ import {
     iniciarSesion,
     obtenerPerfil,
     solicitarRecuperacionPassword,
-    restablecerPassword,
-    verificarEmail,
-    reenviarCodigoVerificacion
+    restablecerPassword
 } from '../services/auth.service';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
 import {AppError} from '../utils/app-error';
@@ -18,9 +16,12 @@ export const registrar = async (
     next: NextFunction
 ): Promise<void> => {
     try {
-        const resultado = await registrarFamiliar(req.body);
+        const usuario = await registrarFamiliar(req.body);
 
-        res.status(201).json(resultado);
+        res.status(201).json({
+            mensaje: 'Familiar registrado correctamente',
+            usuario
+        });
     } catch (error) {
         next(error);
     }
@@ -110,38 +111,6 @@ export const restablecer = async (
         const resultado = await restablecerPassword(
             token,
             nuevaPassword
-        );
-
-        res.status(200).json(resultado);
-    } catch (error) {
-        next(error);
-    }
-};
-
-export const verificarEmailControlador = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-    try {
-        const {email, codigo} = req.body;
-
-        const resultado = await verificarEmail(email, codigo);
-
-        res.status(200).json(resultado);
-    } catch (error) {
-        next(error);
-    }
-};
-
-export const reenviarCodigo = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-    try {
-        const resultado = await reenviarCodigoVerificacion(
-            req.body.email
         );
 
         res.status(200).json(resultado);
