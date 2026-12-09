@@ -4,6 +4,7 @@ import {DatosCrearPago, DatosActualizarPago} from '../interfaces/pago.interface'
 import {EstadoPago} from '../types/estado-pago.type';
 import {MedioPago} from '../types/medio-pago.type';
 import {obtenerPacientesVinculados} from './vinculoFamiliar.service';
+import {DatosReporte} from '../utils/reporte';
 import {AppError} from '../utils/app-error';
 
 interface FiltrosPagos {
@@ -217,13 +218,11 @@ export const listarPagosPaginado = async (
     });
 
     return {
-        datos: resultado.rows,
-        paginacion: {
-            pagina: page,
-            limite: limit,
-            total: resultado.count,
-            totalPaginas: Math.ceil(resultado.count / limit)
-        }
+        data: resultado.rows,
+        total: resultado.count,
+        page,
+        limit,
+        totalPages: Math.ceil(resultado.count / limit)
     };
 };
 
@@ -280,4 +279,60 @@ export const eliminarPago = async (
     }
 
     await pago.destroy();
+};
+
+const LIMITE_REPORTE = 10000;
+
+interface PagoReporte {
+    id: number;
+    periodo: string;
+    monto: number | string;
+    fecha_pago: string | null;
+    medio_pago: string | null;
+    estado: string;
+    observaciones: string | null;
+    paciente?: {
+        persona?: {nombre: string; apellido: string; dni: string};
+    };
+}
+
+export const generarReportePagos = async (
+    filtros: Omit<FiltrosPagos, 'page' | 'limit'>,
+    personaIdFamiliar?: number
+): Promise<DatosReporte> => {
+    const {data} = await listarPagosPaginado(
+        {...filtros, page: 1, limit: LIMITE_REPORTE},
+        personaIdFamiliar
+    );
+
+    return {
+        titulo: 'Pagos',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Paciente', clave: 'paciente', ancho: 28},
+            {encabezado: 'DNI', clave: 'dni', ancho: 14},
+            {encabezado: 'Período', clave: 'periodo', ancho: 14},
+            {encabezado: 'Monto', clave: 'monto', ancho: 14},
+            {encabezado: 'Fecha de pago', clave: 'fecha_pago', ancho: 16},
+            {encabezado: 'Medio de pago', clave: 'medio_pago', ancho: 16},
+            {encabezado: 'Estado', clave: 'estado', ancho: 12},
+            {encabezado: 'Observaciones', clave: 'observaciones', ancho: 36}
+        ],
+        filas: data.map((pago) => {
+            const fila = pago.toJSON() as unknown as PagoReporte;
+            const persona = fila.paciente?.persona;
+
+            return {
+                id: fila.id,
+                paciente: persona ? `${persona.apellido}, ${persona.nombre}` : '',
+                dni: persona?.dni ?? '',
+                periodo: fila.periodo,
+                monto: Number(fila.monto),
+                fecha_pago: fila.fecha_pago ?? '',
+                medio_pago: fila.medio_pago ?? '',
+                estado: fila.estado,
+                observaciones: fila.observaciones ?? ''
+            };
+        })
+    };
 };

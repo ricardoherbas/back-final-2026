@@ -1,6 +1,7 @@
 import {Op, WhereOptions, Order, Includeable} from 'sequelize';
 import {Asignacion, Turno, Cuidadora, Paciente, Persona} from '../models';
 import {DatosCrearAsignacion, DatosActualizarAsignacion} from '../interfaces/asignacion.interface';
+import {DatosReporte} from '../utils/reporte';
 import {AppError} from '../utils/app-error';
 
 interface FiltrosAsignaciones {
@@ -245,13 +246,11 @@ export const listarAsignacionesPaginado = async (
     });
 
     return {
-        datos: resultado.rows,
-        paginacion: {
-            pagina: page,
-            limite: limit,
-            total: resultado.count,
-            totalPaginas: Math.ceil(resultado.count / limit)
-        }
+        data: resultado.rows,
+        total: resultado.count,
+        page,
+        limit,
+        totalPages: Math.ceil(resultado.count / limit)
     };
 };
 
@@ -300,4 +299,61 @@ export const eliminarAsignacion = async (id: number) => {
     }
 
     await asignacion.destroy();
+};
+
+const LIMITE_REPORTE = 10000;
+
+interface PersonaReporte {
+    nombre: string;
+    apellido: string;
+    dni: string;
+}
+
+interface AsignacionReporte {
+    id: number;
+    activo: boolean;
+    turno?: {dia_semana: string; hora_inicio: string; hora_fin: string};
+    cuidadora?: {persona?: PersonaReporte};
+    paciente?: {persona?: PersonaReporte};
+}
+
+const nombreCompleto = (persona?: PersonaReporte): string =>
+    persona ? `${persona.apellido}, ${persona.nombre}` : '';
+
+export const generarReporteAsignaciones = async (
+    filtros: Omit<FiltrosAsignaciones, 'page' | 'limit'>
+): Promise<DatosReporte> => {
+    const {data} = await listarAsignacionesPaginado({
+        ...filtros,
+        page: 1,
+        limit: LIMITE_REPORTE
+    });
+
+    return {
+        titulo: 'Asignaciones',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Turno', clave: 'turno', ancho: 30},
+            {encabezado: 'Cuidadora', clave: 'cuidadora', ancho: 28},
+            {encabezado: 'DNI cuidadora', clave: 'dni_cuidadora', ancho: 16},
+            {encabezado: 'Paciente', clave: 'paciente', ancho: 28},
+            {encabezado: 'DNI paciente', clave: 'dni_paciente', ancho: 16},
+            {encabezado: 'Activa', clave: 'activo', ancho: 10}
+        ],
+        filas: data.map((asignacion) => {
+            const fila = asignacion.toJSON() as unknown as AsignacionReporte;
+
+            return {
+                id: fila.id,
+                turno: fila.turno
+                    ? `${fila.turno.dia_semana} ${fila.turno.hora_inicio} - ${fila.turno.hora_fin}`
+                    : '',
+                cuidadora: nombreCompleto(fila.cuidadora?.persona),
+                dni_cuidadora: fila.cuidadora?.persona?.dni ?? '',
+                paciente: nombreCompleto(fila.paciente?.persona),
+                dni_paciente: fila.paciente?.persona?.dni ?? '',
+                activo: fila.activo ? 'Sí' : 'No'
+            };
+        })
+    };
 };
