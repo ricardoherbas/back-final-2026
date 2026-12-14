@@ -14,6 +14,7 @@ import medicamentoRouter from '../routes/medicamentos.route';
 import tratamientoRouter from '../routes/tratamiento.route';
 import parteDiarioRouter from '../routes/parteDiario.route';
 import pagoRouter from '../routes/pago.route';
+import dashboardRouter from '../routes/dashboard.route';
 import {errorMiddleware} from '../middlewares/error.middleware';
 import personasRouter from '../routes/personas.route';
 
@@ -43,7 +44,9 @@ export class Server {
             // cabecera Origin (curl, Postman, servidor a servidor) no pasan por CORS.
             origin: (origin, callback) => {
                 callback(null, !origin || origin === frontendUrl);
-            }
+            },
+            // Permite al front leer el nombre del archivo en las descargas.
+            exposedHeaders: ['Content-Disposition']
         }));
         this.app.use(express.json());
     }
@@ -63,6 +66,7 @@ export class Server {
         this.app.use('/api/tratamientos', tratamientoRouter);
         this.app.use('/api/partesDiarios', parteDiarioRouter);
         this.app.use('/api/pagos', pagoRouter);
+        this.app.use('/api/dashboard', dashboardRouter);
         this.app.use('/api/personas', personasRouter);
     }
 

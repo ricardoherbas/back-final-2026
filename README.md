@@ -1,63 +1,36 @@
-# back-final-2026
+# backend-f-2026
 
-API REST del trabajo final 2026: un **sistema de gestión geriátrica**. Administra pacientes, cuidadoras, turnos, asignaciones, medicamentos, tratamientos, partes diarios, pagos y vínculos con familiares, con autenticación por JWT y permisos por rol.
+API REST del trabajo final 2026: sistema de gestión geriátrica. Está hecha con Node.js, Express 5, TypeScript, Sequelize y PostgreSQL.
 
-Su frontend es el repositorio [`front-final-2026`](https://github.com/ricardoherbas/front-final-2026).
-
----
-
-## Índice
-
-1. [Stack tecnológico](#1-stack-tecnológico)
-2. [Requisitos](#2-requisitos)
-3. [Clonar y configurar las variables de entorno](#3-clonar-y-configurar-las-variables-de-entorno)
-4. [Credenciales de acceso](#4-credenciales-de-acceso)
-5. [Levantar el proyecto](#5-levantar-el-proyecto)
-6. [Probar que funciona](#6-probar-que-funciona)
-7. [Endpoints](#7-endpoints)
-8. [Modelo de datos](#8-modelo-de-datos)
-9. [Problemas frecuentes](#9-problemas-frecuentes)
-10. [Scripts disponibles](#10-scripts-disponibles)
-11. [Estructura del proyecto](#11-estructura-del-proyecto)
-12. [Equipo](#12-equipo)
-
----
-
-## 1. Stack tecnológico
-
-- **Node.js** + **Express 5** + **TypeScript**
-- **Sequelize** (ORM) sobre **PostgreSQL 17**
-- **JWT** (`jsonwebtoken`) y **bcryptjs** para autenticación
-- **Nodemailer** para el correo de recuperación de contraseña
-- **ExcelJS** para los reportes `.xlsx`
-- **ESLint** + **Husky**
-- **Docker** y **Docker Compose**
-
-Hay dos formas de levantar el backend:
+Esta guía permite levantar el backend desde cero. Hay dos formas:
 
 - **Opción A: Docker** (recomendada). Levanta la API y la base de datos juntas.
 - **Opción B: modo desarrollo**. Corre la API con Node.js en tu máquina y necesita una base PostgreSQL.
 
-## 2. Requisitos
+Las dos opciones empiezan con los pasos 1 y 2.
+
+---
+
+## 1. Requisitos
 
 | Herramienta | Opción A (Docker) | Opción B (desarrollo) |
 |---|---|---|
 | Git | Sí | Sí |
-| Docker + Docker Compose v2 | Sí | Solo para la base de datos (ver 5.B.2) |
+| Docker + Docker Compose v2 | Sí | Solo para la base de datos (ver 4.B.2) |
 | Node.js 20 o superior y npm | No | Sí |
 | PostgreSQL 17 | No | Solo si no usás Docker para la base |
 
-Una cuenta de correo con acceso SMTP es necesaria en ambos casos (ver paso 3).
+Para el envío de correos, podés configurar una cuenta SMTP o utilizar Resend (ver paso 2).
 
-## 3. Clonar y configurar las variables de entorno
+## 2. Clonar y configurar las variables de entorno
 
 ```bash
-git clone https://github.com/ricardoherbas/back-final-2026.git
-cd back-final-2026
+git clone https://github.com/ricardoherbas/backend-f-2026.git
+cd backend-f-2026
 cp .env.example .env
 ```
 
-Abrí `.env` y completá **todas** las variables de la tabla.
+Abrí `.env` y completá las variables según el servicio que vayas a utilizar.
 
 | Variable | Obligatoria | Descripción |
 |---|---|---|
@@ -75,16 +48,27 @@ Abrí `.env` y completá **todas** las variables de la tabla.
 | `ADMIN_TELEFONO` | No | Teléfono del administrador. |
 | `ADMIN_EMAIL` | Solo para el seed | **Email con el que el administrador inicia sesión.** |
 | `ADMIN_PASSWORD` | Solo para el seed | **Contraseña con la que el administrador inicia sesión.** |
-| `SMTP_HOST` | Sí | Servidor SMTP (correo de recuperación de contraseña). |
-| `SMTP_PORT` | Sí | Puerto SMTP. `587` por defecto; con `465` se usa conexión segura. |
-| `SMTP_USER` | Sí | Usuario SMTP. También es el remitente de los correos. |
-| `SMTP_PASSWORD` | Sí | Contraseña SMTP. |
+| `SMTP_HOST` | Si no se usa Resend | Servidor SMTP para el envío de correos. |
+| `SMTP_PORT` | Si no se usa Resend | Puerto SMTP. `587` por defecto; con `465` se usa conexión segura. |
+| `SMTP_USER` | Si no se usa Resend | Usuario SMTP. También puede utilizarse como remitente de los correos. |
+| `SMTP_PASSWORD` | Si no se usa Resend | Contraseña SMTP. |
+| `RECAPTCHA_SECRET_KEY` | Sí | Clave **secreta** de Google reCAPTCHA v2 (casilla «No soy un robot»). Sin ella, `POST /api/auth/login` y `POST /api/auth/registro` responden `500`. La clave pública va en `VITE_RECAPTCHA_SITE_KEY` del frontend. |
+| `RESEND_API_KEY` | No | Si está configurada, los correos se envían con [Resend](https://resend.com) en lugar de SMTP. |
+| `EMAIL_FROM` | Solo con Resend | Remitente de los correos. Con Resend es obligatorio; con SMTP es opcional (por defecto se usa `SMTP_USER`). |
 | `FRONTEND_URL` | Sí | URL exacta del frontend (esquema + dominio, **sin barra final ni ruta**). Ej.: `http://localhost:5173` o `https://mi-app.vercel.app`. Es el **único origen que acepta el CORS** y se usa en el enlace de recuperación de contraseña. |
-| `DB_EXTERNAL_PORT` | No | Solo Docker: puerto de tu máquina donde se publica PostgreSQL. Por defecto `5432`. |
 
-> **Las variables SMTP no se pueden dejar vacías.** El backend se detiene al arrancar con el error `Faltan variables de configuración SMTP`. Si solo querés probar el sistema sin enviar correos, poné valores cualquiera (por ejemplo `SMTP_HOST=localhost`, `SMTP_USER=test`, `SMTP_PASSWORD=test`); la recuperación de contraseña no enviará correos.
+> **Importante: configuración del correo.**
+>
+> Podés utilizar Resend o SMTP:
+>
+> - Si configurás `RESEND_API_KEY`, el backend utiliza Resend para enviar los correos. También tenés que completar `EMAIL_FROM`.
+> - Si no configurás Resend, el backend utiliza SMTP. En ese caso, completá `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD`.
+>
+> La falta de configuración SMTP no impide que el servidor arranque. Sin embargo, si no hay un servicio de correo configurado, las operaciones que necesitan enviar correos no podrán completarse correctamente.
 
-> **`FRONTEND_URL` tampoco puede quedar vacía.** Si falta, el backend se detiene con el error `Falta la variable FRONTEND_URL para configurar el CORS`.
+> **Importante: `RECAPTCHA_SECRET_KEY` es necesaria.** Si no está configurada, el login y el registro no pueden validar el CAPTCHA y responden con un error `500`.
+
+> **Importante: `FRONTEND_URL` tampoco puede quedar vacía.** Si falta, el backend se detiene con el error `Falta la variable FRONTEND_URL para configurar el CORS`.
 
 Ejemplo mínimo para una prueba local (cambiá las contraseñas y el secreto):
 
@@ -112,6 +96,12 @@ SMTP_PORT=587
 SMTP_USER=usuario@ejemplo.com
 SMTP_PASSWORD=clave_smtp
 
+# Alternativamente, podés configurar Resend:
+# RESEND_API_KEY=re_xxxxxxxxx
+# EMAIL_FROM=Geriátrico <noreply@tudominio.com>
+
+RECAPTCHA_SECRET_KEY=clave_secreta_de_recaptcha
+
 FRONTEND_URL=http://localhost:5173
 ```
 
@@ -119,13 +109,14 @@ El archivo `.env` no se sube a Git. No lo compartas.
 
 ---
 
-## 4. Credenciales de acceso
+## 3. Credenciales de acceso
 
 Hay dos formas de tener usuarios para entrar al sistema. Pueden usarse juntas.
 
-### 4.1. Datos de prueba incluidos en `database/init.sql`
+### 3.1. Datos de prueba incluidos en `database/init.sql`
 
 Al crear la base por primera vez, `init.sql` carga datos ficticios: personas, usuarios, pacientes, turnos, asignaciones, medicamentos, tratamientos, partes diarios y pagos.
+
 **Todas las cuentas de prueba usan la contraseña `123456789`.**
 
 | Rol | Email |
@@ -144,9 +135,9 @@ Al crear la base por primera vez, `init.sql` carga datos ficticios: personas, us
 
 > Estas cuentas son solo para desarrollo y pruebas. **No las uses en un entorno real.**
 
-### 4.2. Administrador inicial desde el `.env` (seed)
+### 3.2. Administrador inicial desde el `.env` (seed)
 
-También se puede crear un administrador **a partir de las variables `ADMIN_*` del `.env`**, ejecutando el seed (paso 5).
+Además, se puede crear un administrador **a partir de las variables `ADMIN_*` del `.env`**, ejecutando el comando de seed (paso 4).
 
 | Campo | Valor |
 |---|---|
@@ -156,27 +147,27 @@ También se puede crear un administrador **a partir de las variables `ADMIN_*` d
 
 Notas:
 
-- **El seed no corre solo** al levantar Docker ni al ejecutar `npm start`. Hay que ejecutarlo una vez.
-- Se puede ejecutar más de una vez sin problema: si ya existe una persona con ese DNI, un usuario con ese email o un administrador asociado, no los duplica.
-- Si el administrador ya existe, el seed **no cambia su contraseña** aunque modifiques `ADMIN_PASSWORD`.
-- Si falta `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMIN_DNI`, `ADMIN_EMAIL` o `ADMIN_PASSWORD`, falla con el mensaje `Faltan datos obligatorios del administrador en el .env`.
+- **El seed no corre solo al levantar Docker ni al ejecutar `npm start`.** Tenés que ejecutarlo una vez (ver paso 4).
+- Se puede ejecutar más de una vez sin problema. Si ya existe una persona con ese DNI, un usuario con ese email o un administrador asociado, no los duplica.
+- Si el administrador ya existe, el seed **no cambia su contraseña** aunque modifiques `ADMIN_PASSWORD` en el `.env`.
+- Si falta `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMIN_DNI`, `ADMIN_EMAIL` o `ADMIN_PASSWORD`, el seed falla con el mensaje `Faltan datos obligatorios del administrador en el .env`.
 - Cambiá la contraseña por una segura antes de usar el sistema fuera de un entorno de prueba.
 
 ---
 
-## 5. Levantar el proyecto
+## 4. Levantar el proyecto
 
 ### Opción A: con Docker (recomendada)
 
 `compose.yaml` levanta dos servicios: la API (`back_final_app`) y PostgreSQL 17 (`back_final_db`). Las tablas y los datos de prueba se crean solos desde `database/init.sql` la primera vez que se crea la base.
 
-**5.A.1. Construir y levantar**
+**4.A.1. Construir y levantar**
 
 ```bash
 docker compose up --build -d
 ```
 
-**5.A.2. Verificar que arrancó**
+**4.A.2. Verificar que arrancó**
 
 ```bash
 docker compose ps
@@ -185,16 +176,16 @@ docker compose logs -f backend
 
 En los logs tiene que aparecer:
 
-```
+```text
 Conexión a PostgreSQL establecida
 La API está escuchando en el puerto: 3000
 ```
 
 (Salí de los logs con `Ctrl + C`; los contenedores siguen corriendo.)
 
-**5.A.3. (Opcional) Crear el administrador del `.env`**
+**4.A.3. (Opcional) Crear el administrador del `.env`**
 
-Si vas a usar las cuentas de prueba del punto 4.1, este paso no es necesario.
+Si vas a usar las cuentas de prueba del punto 3.1, este paso no es necesario.
 
 ```bash
 docker compose exec backend npm run seed
@@ -214,19 +205,19 @@ docker compose logs -f     # ver logs
 
 Notas de Docker:
 
-- Los datos se guardan en el volumen `postgres_data`. El script `init.sql` solo se ejecuta cuando ese volumen está vacío. Si cambiás `DB_NAME`, `DB_USER` o `DB_PASSWORD` después de la primera vez, ejecutá `docker compose down -v` para recrear la base.
-- PostgreSQL se publica **solo en `127.0.0.1`** (accesible desde tu máquina, no desde la red) en el puerto `5432`. Si ya lo tenés ocupado, agregá `DB_EXTERNAL_PORT=5433` (u otro puerto libre) al `.env`.
+- Los datos de la base se guardan en el volumen `postgres_data`. El script `init.sql` solo se ejecuta cuando ese volumen está vacío. Si cambiás `DB_NAME`, `DB_USER` o `DB_PASSWORD` después de la primera vez, ejecutá `docker compose down -v` para recrear la base.
+- PostgreSQL se publica **solo en `127.0.0.1`** (accesible desde tu propia máquina, no desde la red) en el puerto `5432`. Si ya lo tenés ocupado, agregá `DB_EXTERNAL_PORT=5433` (u otro puerto libre) al `.env`.
 - Si cambiás `PORT`, la API se publica en ese puerto de tu máquina.
 
 ### Opción B: modo desarrollo (sin Docker para la API)
 
-**5.B.1. Instalar dependencias**
+**4.B.1. Instalar dependencias**
 
 ```bash
 npm install
 ```
 
-**5.B.2. Tener una base PostgreSQL con las tablas creadas**
+**4.B.2. Tener una base PostgreSQL con las tablas creadas**
 
 La API no crea las tablas por sí misma. Elegí una de estas dos formas.
 
@@ -249,13 +240,13 @@ psql -U <DB_USER> -d <DB_NAME> -f database/init.sql
 
 Después ajustá `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` en el `.env`.
 
-**5.B.3. (Opcional) Crear el administrador del `.env`**
+**4.B.3. (Opcional) Crear el administrador del `.env`**
 
 ```bash
 npm run seed
 ```
 
-**5.B.4. Iniciar la API en modo desarrollo**
+**4.B.4. Iniciar la API en modo desarrollo**
 
 ```bash
 npm run dev
@@ -272,15 +263,17 @@ npm start
 
 ---
 
-## 6. Probar que funciona
+## 5. Probar que funciona
 
-Iniciá sesión con una de las cuentas del paso 4:
+Iniciá sesión con una de las cuentas del paso 3:
 
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@geriatrico.com","password":"123456789"}'
+  -d '{"email":"admin@geriatrico.com","password":"123456789","captcha_token":"<token de reCAPTCHA>"}'
 ```
+
+> El login y el registro exigen un `captcha_token` válido (lo genera el widget de reCAPTCHA del frontend). Para probar con curl o Postman podés usar las claves de prueba de Google reCAPTCHA (ver su FAQ), con las que cualquier token es aceptado.
 
 Si todo está bien, la respuesta incluye un token de sesión. Para los demás endpoints, enviá el token en el encabezado `Authorization: Bearer <token>`.
 
@@ -290,13 +283,13 @@ La URL base del backend (`http://localhost:3000` o la que corresponda) es la que
 
 ---
 
-## 7. Endpoints
+## 6. Endpoints
 
-Todos cuelgan de `/api`. Salvo en `auth`, todos requieren token. En la última columna, los roles que pueden usar cada grupo de rutas.
+Todos cuelgan de `/api`. Salvo en `auth`, todos requieren token. Entre paréntesis, los roles que pueden usar cada grupo de rutas.
 
 | Ruta base | Métodos principales | Roles |
 |---|---|---|
-| `/api/auth` | `POST /registro`, `POST /login`, `GET /perfil`, `POST /recuperar-password`, `POST /restablecer-password` | Público (excepto `/perfil`, que pide token) |
+| `/api/auth` | `POST /registro` (reCAPTCHA; envía un código de 6 dígitos al email), `POST /verificar-email`, `POST /reenviar-codigo`, `POST /login` (reCAPTCHA; exige email verificado), `GET /perfil`, `POST /recuperar-password`, `POST /restablecer-password` | Público (excepto `/perfil`, que pide token) |
 | `/api/usuarios` | `POST`, `GET`, `GET /:id`, `PUT /:id`, `PATCH /:id/activar`, `PATCH /:id/desactivar` | administrador; secretaria (solo sobre cuentas con rol cuidadora) |
 | `/api/administradores` | `POST`, `GET`, `GET /:id`, `DELETE /:id` | administrador |
 | `/api/secretarias` | `POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id` | administrador |
@@ -331,72 +324,43 @@ curl -H "Authorization: Bearer <token>" \
 
 ---
 
-## 8. Modelo de datos
-
-Tablas definidas en `database/init.sql`:
-
-| Tabla | Descripción |
-|---|---|
-| `personas` | Datos personales (nombre, apellido, DNI, fecha de nacimiento, teléfono). |
-| `usuarios` | Cuentas de acceso (email, contraseña, rol, estado). |
-| `administradores`, `secretarias`, `cuidadores`, `familiares` | Perfiles específicos según el rol de la persona. |
-| `pacientes` | Pacientes del geriátrico. |
-| `vinculos_familiares` | Relación familiar–paciente, con código de vínculo regenerable. |
-| `turnos` | Turnos de cuidado. |
-| `asignaciones` | Asignación de cuidadoras a pacientes en un turno. |
-| `medicamentos` | Catálogo de medicamentos. |
-| `tratamientos` | Tratamientos indicados a cada paciente. |
-| `partes_diarios` | Registro diario de la atención. |
-| `pagos` | Pagos y cobros (con estado y medio de pago). |
-| `tokens_recuperacion` | Tokens para restablecer contraseñas. |
-
-Roles de usuario: `administrador`, `secretaria`, `cuidadora`, `familiar`.
-
-## 9. Problemas frecuentes
+## 7. Problemas frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
-| `Faltan variables de configuración SMTP` al arrancar | Alguna variable `SMTP_*` está vacía. Completala (ver paso 3). |
+| Error al enviar un correo | Verificá que `RESEND_API_KEY` y `EMAIL_FROM` estén configuradas si usás Resend, o que los datos `SMTP_*` sean correctos si usás SMTP. |
 | `Falta la variable FRONTEND_URL para configurar el CORS` | Completá `FRONTEND_URL` en el `.env` (sin barra final). |
 | El navegador bloquea las peticiones por CORS | `FRONTEND_URL` no coincide exactamente con el origen del frontend (esquema, dominio y puerto; sin barra final). |
 | `Faltan datos obligatorios del administrador en el .env` | Completá las variables `ADMIN_*` obligatorias y volvé a ejecutar el seed. |
 | `PostgreSQL todavía no está disponible. Intento n/10` y luego se detiene | La base no está levantada o `DB_HOST`/`DB_PORT`/credenciales son incorrectos. En modo desarrollo, `DB_HOST` debe ser `localhost`. |
-| `relation "personas" does not exist` | La base no tiene las tablas. Cargá `database/init.sql` (ver 5.B.2) o recreá el volumen con `docker compose down -v`. |
+| `relation "personas" does not exist` | La base no tiene las tablas. Cargá `database/init.sql` (ver 4.B.2) o recreá el volumen con `docker compose down -v`. |
 | `port is already allocated` | El puerto `3000` o `5432` está ocupado. Cambiá `PORT` o `DB_EXTERNAL_PORT` en el `.env`. |
-| `401 Email o contraseña incorrectos` | Revisá email y contraseña. Con las cuentas de prueba es `123456789`; para el admin del `.env`, hay que haber ejecutado el seed. |
-| Cambié `ADMIN_PASSWORD` y la contraseña vieja sigue funcionando | El seed no actualiza administradores existentes (ver 4.2). |
+| `401 Email o contraseña incorrectos` al iniciar sesión | Revisá el email y la contraseña. Con las cuentas de prueba es `123456789`; para el admin del `.env`, hay que haber ejecutado el seed. |
+| Cambié `ADMIN_PASSWORD` y la contraseña vieja sigue funcionando | El seed no actualiza administradores existentes (ver paso 3.2). |
 | `403` al operar con usuarios como secretaria | La secretaria solo puede gestionar usuarios con rol cuidadora. |
 
-## 10. Scripts disponibles
+## 8. Otros comandos
 
 ```bash
-npm run dev     # API en modo desarrollo (se reinicia al guardar)
-npm run build   # compila TypeScript a dist/
-npm start       # ejecuta la versión compilada (dist/app.js)
-npm run seed    # crea el administrador inicial desde el .env
 npm run lint    # revisa el código con ESLint
+npm run build   # compila TypeScript a dist/
 ```
 
-Husky ejecuta el lint antes de cada commit.
+## 9. Estructura del proyecto
 
-## 11. Estructura del proyecto
-
-```
-app.ts                 Punto de entrada: conecta a la base y arranca el servidor
-core/server.ts         Configuración de Express, CORS y montaje de rutas
-config/                Conexión a PostgreSQL y al servidor SMTP
-routes/                Definición de endpoints y permisos por rol
-controllers/           Reciben la petición y devuelven la respuesta
-services/              Lógica de negocio y acceso a datos
-validators/            Validación de los datos de entrada
-middlewares/           Autenticación (JWT), roles y manejo de errores
-models/                Modelos de Sequelize y sus relaciones
-interfaces/, types/    Tipos de TypeScript
-utils/                 Utilidades (por ejemplo, errores de la app)
-database/init.sql      Esquema de tablas y datos de prueba
-database/seeds/        Seed del administrador inicial
+```text
+app.ts                  Punto de entrada: conecta a la base y arranca el servidor
+core/server.ts          Configuración de Express, CORS y montaje de rutas
+config/                 Configuración de la conexión a PostgreSQL
+routes/                 Definición de endpoints y permisos por rol
+controllers/            Reciben la petición y devuelven la respuesta
+services/               Lógica de negocio y acceso a datos
+validators/              Validación de los datos de entrada
+middlewares/             Autenticación (JWT), roles y manejo de errores
+models/                  Modelos de Sequelize y sus relaciones
+interfaces/, types/      Tipos de TypeScript
+database/init.sql        Esquema de tablas y datos de prueba
+database/seeds/          Seed del administrador inicial
+diagrama.puml             Diagrama entidad-relación (PlantUML)
 ```
 
-## 12. Equipo
-
-Proyecto desarrollado por **Ricardo Herbas**, **Celina Vega** y **Gonzalo Herrera**.
