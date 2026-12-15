@@ -1,4 +1,4 @@
-# backend-f-2026
+# back-final-2026
 
 API REST del trabajo final 2026: sistema de gestión geriátrica. Está hecha con Node.js, Express 5, TypeScript, Sequelize y PostgreSQL.
 
@@ -25,8 +25,8 @@ Para el envío de correos, podés configurar una cuenta SMTP o utilizar Resend (
 ## 2. Clonar y configurar las variables de entorno
 
 ```bash
-git clone https://github.com/ricardoherbas/backend-f-2026.git
-cd backend-f-2026
+git clone -b dev-final https://github.com/ricardoherbas/back-final-2026.git
+cd back-final-2026
 cp .env.example .env
 ```
 
@@ -361,6 +361,4 @@ models/                  Modelos de Sequelize y sus relaciones
 interfaces/, types/      Tipos de TypeScript
 database/init.sql        Esquema de tablas y datos de prueba
 database/seeds/          Seed del administrador inicial
-diagrama.puml             Diagrama entidad-relación (PlantUML)
 ```
-
